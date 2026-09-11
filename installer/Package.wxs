@@ -1,0 +1,55 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui"
+     xmlns:util="http://wixtoolset.org/schemas/v4/wxs/util">
+
+  <!-- UpgradeCode must never change across versions: it's what lets a future installer
+       recognize and cleanly upgrade an existing install instead of installing side-by-side. -->
+  <Package Name="Simple Audio Mixer"
+           Manufacturer="Simple Audio Mixer"
+           Version="1.0.0"
+           UpgradeCode="2B087FCB-341D-4756-8D35-6984EA022386"
+           Scope="perMachine"
+           Compressed="yes">
+
+    <SummaryInformation Description="Simple Audio Mixer Installer" Manufacturer="Simple Audio Mixer"/>
+    <!-- AllowSameVersionUpgrades: this project rebuilds the .msi from source on every
+         change without bumping Version, so re-running the installer over an existing
+         install must still replace the files instead of silently no-opping. -->
+    <MajorUpgrade DowngradeErrorMessage="A newer version of Simple Audio Mixer is already installed."
+                  AllowSameVersionUpgrades="yes" />
+    <MediaTemplate EmbedCab="yes" />
+
+    <!-- The app can be running (main window or minimized to the tray); close it first so
+         install/upgrade/uninstall can replace or remove SimpleAudioMixer.exe without a
+         file-in-use failure or requiring a reboot. -->
+    <util:CloseApplication Id="CloseSimpleAudioMixer" Target="SimpleAudioMixer.exe"
+                            CloseMessage="yes" RebootPrompt="no" Timeout="5" />
+
+    <Icon Id="AppIcon.ico" SourceFile="..\src\AppIcon.ico" />
+    <Property Id="ARPPRODUCTICON" Value="AppIcon.ico" />
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="Simple Audio Mixer">
+        <Component Id="MainExecutable" Guid="DD70E978-84A4-41D8-A08C-D18CE6C393AB">
+          <File Id="SimpleAudioMixerExe" Source="..\src\publish\SimpleAudioMixer.exe" KeyPath="yes">
+            <Shortcut Id="StartMenuShortcut" Directory="ProgramMenuFolder" Name="Simple Audio Mixer"
+                       WorkingDirectory="INSTALLFOLDER" Icon="AppIcon.ico" Advertise="yes" />
+            <Shortcut Id="DesktopShortcut" Directory="DesktopFolder" Name="Simple Audio Mixer"
+                       WorkingDirectory="INSTALLFOLDER" Icon="AppIcon.ico" Advertise="yes" />
+          </File>
+        </Component>
+      </Directory>
+    </StandardDirectory>
+
+    <StandardDirectory Id="ProgramMenuFolder" />
+    <StandardDirectory Id="DesktopFolder" />
+
+    <Feature Id="MainFeature" Title="Simple Audio Mixer" Level="1">
+      <ComponentRef Id="MainExecutable" />
+    </Feature>
+
+    <WixVariable Id="WixUILicenseRtf" Value="License.rtf" />
+    <ui:WixUI Id="WixUI_InstallDir" InstallDirectory="INSTALLFOLDER" />
+
+  </Package>
+</Wix>

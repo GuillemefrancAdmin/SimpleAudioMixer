@@ -20,9 +20,11 @@ public sealed class AudioMixerEngine : IDisposable
     private InputChannel? _input1;
     private InputChannel? _input2;
     private MixingSampleProvider? _mixer;
+    private RecordingTapSampleProvider? _recordingTap;
     private WasapiOut? _output;
 
     public bool IsRunning { get; private set; }
+    public bool IsRecording => _recordingTap?.IsRecording ?? false;
 
     public event EventHandler<StreamVolumeEventArgs>? Input1LevelChanged;
     public event EventHandler<StreamVolumeEventArgs>? Input2LevelChanged;
@@ -45,12 +47,16 @@ public sealed class AudioMixerEngine : IDisposable
         _mixer.AddMixerInput(_input1.MeteredOutput);
         _mixer.AddMixerInput(_input2.MeteredOutput);
 
+        // Tapped in front of the output so recording captures exactly the mixed signal
+        // being sent out, without affecting live playback.
+        _recordingTap = new RecordingTapSampleProvider(_mixer);
+
         _output = new WasapiOut(outputDevice, AudioClientShareMode.Shared, true, 100);
         _output.PlaybackStopped += (s, e) =>
         {
             if (e.Exception != null) ErrorOccurred?.Invoke(this, e.Exception);
         };
-        _output.Init(_mixer);
+        _output.Init(_recordingTap);
 
         _input1.Start();
         _input2.Start();
@@ -63,6 +69,11 @@ public sealed class AudioMixerEngine : IDisposable
 
     public void SetGain2(float gain) => _input2?.SetGain(gain);
 
+    public void StartRecording(string filePath) => _recordingTap?.StartRecording(filePath);
+
+    /// <summary>Stops recording and finalizes the file, returning its path (or null if nothing was recording).</summary>
+    public string? StopRecording() => _recordingTap?.StopRecording();
+
     public void Stop()
     {
         IsRunning = false;
@@ -70,6 +81,11 @@ public sealed class AudioMixerEngine : IDisposable
         try { _output?.Stop(); } catch { /* already stopped */ }
         _output?.Dispose();
         _output = null;
+
+        // Finalizes and closes the recording file, if one was in progress, rather than
+        // leaving a truncated/unplayable WAV behind.
+        _recordingTap?.Dispose();
+        _recordingTap = null;
 
         _input1?.Dispose();
         _input1 = null;

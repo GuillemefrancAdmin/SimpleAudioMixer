@@ -2,3 +2,8 @@ bin/
 obj/
 .vs/
 *.user
+src/publish/
+installer/.wix/
+installer/*.msi
+installer/*.wixpdb
+installer/*.log
